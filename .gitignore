@@ -1,0 +1,4 @@
+data/
+STOP
+*.gguf
+*.log

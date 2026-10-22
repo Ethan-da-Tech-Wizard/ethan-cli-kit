@@ -1,0 +1,22 @@
+#!/usr/bin/env bash
+# ethan-kit: start a local model server + bridge + thermal guard, then Gemini CLI. Local-only (127.0.0.1).
+set -euo pipefail
+KIT="$(cd -P "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.." && pwd)"
+[ -e "$KIT/STOP" ] && { echo "STOP file present in $KIT; refusing to start."; exit 3; }
+: "${KIT_MODEL:?set KIT_MODEL to the path of a .gguf model}"
+LLAMA="${LLAMA_SERVER:-llama-server}"
+command -v "$LLAMA" >/dev/null || { echo "llama-server not found (set LLAMA_SERVER)"; exit 1; }
+command -v gemini >/dev/null || { echo "gemini CLI not found (npm i -g @google/gemini-cli)"; exit 1; }
+up() { python3 -c "import socket,sys; s=socket.socket(); s.settimeout(.5); sys.exit(s.connect_ex(('127.0.0.1',$1)))"; }
+mkdir -p "$KIT/data"
+if ! up 18190; then
+  nice -n 10 "$LLAMA" -m "$KIT_MODEL" --host 127.0.0.1 --port 18190 -c "${KIT_CTX:-16384}" -np 1 --jinja \
+    -t "${KIT_THREADS:-4}" ${KIT_EXTRA_ARGS:-} >"$KIT/data/llama_server.log" 2>&1 &
+  for _ in $(seq 1 120); do up 18190 && break; sleep 1; done
+fi
+up 18190 || { echo "model server did not start; see $KIT/data/llama_server.log"; exit 1; }
+up 18195 || { python3 "$KIT/bridge/gemini_broker_bridge.py" --backend-port 18190 --listen-port 18195 --prune-preamble --no-thinking \
+  >"$KIT/data/bridge.log" 2>&1 & sleep 2; }
+python3 "$KIT/tools/thermal_guard.py" --ensure >/dev/null 2>&1 || true
+export GOOGLE_GEMINI_BASE_URL="http://127.0.0.1:18195" GEMINI_API_KEY="local-kit-key" GEMINI_TELEMETRY_ENABLED=false
+exec gemini "$@"
