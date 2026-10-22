@@ -4,8 +4,9 @@ A small, local-first kit that puts a local model behind Google's open-source Gem
 runs on modest hardware without cooking it. Fork it, swap the model and tools, and make your own CLI.
 
 ## Values
-People matter to each other, to the Earth, and to everything we are made of, from the whole universe down to atoms
-and smaller. Build things that look after all of it: safe, honest, useful, and kind. Do no harm.
+Everything is connected and worth caring for: people, plants and animals, rocks, oil and plastic, the periodic table
+and what is smaller, hardware and AI, the Earth, the universe, and the dimensions and patterns beneath them. Aim for
+less unnecessary suffering. Build things that are safe, honest, useful and kind, and do no harm.
 
 ## What is here
 - `bridge/` translates Gemini CLI's API to a local OpenAI-style model server, with tool-call repair.
