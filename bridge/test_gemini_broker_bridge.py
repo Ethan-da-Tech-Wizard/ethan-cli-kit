@@ -297,6 +297,7 @@ class TestBridgeOverHttp(unittest.TestCase):
     def test_no_thinking_sets_chat_template_kwargs(self):
         FakeBackend.reply = {"choices": [{"finish_reason": "stop", "message": {"content": "ok"}}]}
         body = {"contents": [{"role": "user", "parts": [{"text": "hi"}]}]}
+        self.bridge.RequestHandlerClass.no_thinking = False  # the shipped default is True; test both settings
         self.post("/v1beta/models/x:generateContent", body)
         self.assertNotIn("chat_template_kwargs", FakeBackend.seen[-1])
         self.bridge.RequestHandlerClass.no_thinking = True
