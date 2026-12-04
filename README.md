@@ -1,10 +1,14 @@
-# Ethan CLI Kit
+<p align="center">
+  <img src="assets/hero-banner.svg" alt="Ethan CLI Kit — Offline Local-LLM Bridge + 96°C Thermal Guard for Gemini CLI" width="100%" />
+</p>
 
-[![CI](https://github.com/Ethan-da-Tech-Wizard/ethan-cli-kit/actions/workflows/ci.yml/badge.svg)](https://github.com/Ethan-da-Tech-Wizard/ethan-cli-kit/actions/workflows/ci.yml)
-[![License: Apache-2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
-[![Python 3.10+](https://img.shields.io/badge/Python-3.10%2B-3776AB.svg)](https://www.python.org/)
-[![Zero Dependencies](https://img.shields.io/badge/Deps-Zero_Stdlib-2ea44f.svg)](#architecture)
-[![Offline-First](https://img.shields.io/badge/Mode-Offline--First-orange.svg)](SECURITY.md)
+<p align="center">
+  <a href="https://github.com/Ethan-da-Tech-Wizard/ethan-cli-kit/actions/workflows/ci.yml"><img src="https://github.com/Ethan-da-Tech-Wizard/ethan-cli-kit/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-Apache_2.0-blue.svg" alt="License: Apache-2.0" /></a>
+  <a href="https://www.python.org/"><img src="https://img.shields.io/badge/Python-3.10%2B-3776AB.svg" alt="Python 3.10+" /></a>
+  <a href="#architecture"><img src="https://img.shields.io/badge/Deps-Zero_Stdlib-2ea44f.svg" alt="Zero Dependencies" /></a>
+  <a href="SECURITY.md"><img src="https://img.shields.io/badge/Mode-Offline--First-orange.svg" alt="Offline-First" /></a>
+</p>
 
 A small, local-first kit that puts a local GGUF model behind Google's open-source Gemini CLI, paired with a thermal/RAM guard so it runs on modest hardware without overheating or crashing the machine. Fork it, swap the model and tools, and make your own CLI.
 
@@ -29,6 +33,10 @@ KIT_MODEL=/path/to/your-model.gguf ./bin/ethan-kit
 # 3. Run the offline test suite (no model required)
 python3 -B -m unittest discover -s bridge -v
 ```
+
+<p align="center">
+  <img src="assets/terminal-demo.svg" alt="Ethan CLI Kit terminal demo showing local llama-server, broker bridge, thermal guard, and 19 passing unit tests" width="96%" />
+</p>
 
 **Owner kill switch:** Create an empty file named `STOP` in the repository root (`touch STOP`) and `bin/ethan-kit` will immediately refuse to start any background process.
 
