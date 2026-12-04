@@ -1,0 +1,39 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.10", "3.12"]
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python ${{ matrix.python-version }}
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+
+      - name: Shell syntax check
+        run: bash -n bin/ethan-kit
+
+      - name: Python bytecode compile check
+        run: python3 -B -m py_compile tools/thermal_guard.py bridge/gemini_broker_bridge.py bridge/test_gemini_broker_bridge.py
+
+      - name: Run bridge unit & loopback integration tests
+        run: python3 -B -m unittest discover -s bridge -v
+
+      - name: Verify SHA-256 manifest
+        run: sha256sum -c MANIFEST.sha256

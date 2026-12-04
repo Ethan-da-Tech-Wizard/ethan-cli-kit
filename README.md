@@ -1,5 +1,6 @@
 # Ethan CLI Kit
 
+[![CI](https://github.com/Ethan-da-Tech-Wizard/ethan-cli-kit/actions/workflows/ci.yml/badge.svg)](https://github.com/Ethan-da-Tech-Wizard/ethan-cli-kit/actions/workflows/ci.yml)
 [![License: Apache-2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
 [![Python 3.10+](https://img.shields.io/badge/Python-3.10%2B-3776AB.svg)](https://www.python.org/)
 [![Zero External Dependencies](https://img.shields.io/badge/Dependencies-Zero_(stdlib_only)-2ea44f.svg)](#architecture)
@@ -7,13 +8,19 @@
 
 A small, local-first kit that puts a local GGUF model behind Google's open-source Gemini CLI, paired with a thermal/RAM guard so it runs on modest hardware without overheating or crashing the machine. Fork it, swap the model and tools, and make your own CLI.
 
+## Why use this? (Plain English)
+
+- **100% offline, $0 API fees** — Run Google's open-source Gemini CLI entirely on your own local model without cloud accounts or usage bills.
+- **Zero cloud data leakage** — Everything stays on a loopback-only `127.0.0.1` bridge with telemetry explicitly disabled.
+- **Built-in hardware safety** — An automatic thermal and RAM guard pauses generation before your laptop can overheat or run out of memory.
+
 ## 30-Second Quick Start
 
 **Prerequisites:** [Gemini CLI](https://github.com/google-gemini/gemini-cli) (`npm i -g @google/gemini-cli`), `llama.cpp`'s `llama-server`, Python 3.10+, and a local `.gguf` model file.
 
 ```bash
 # 1. Clone the repository
-git clone https://github.com/ethan-cli-kit/ethan-cli-kit.git
+git clone https://github.com/Ethan-da-Tech-Wizard/ethan-cli-kit.git
 cd ethan-cli-kit
 
 # 2. Launch llama-server + local bridge + thermal guard + Gemini CLI
