@@ -129,6 +129,29 @@ def log(event, **kw):
         f.write(json.dumps({"ts": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "event": event, **kw}) + "\n")
 
 
+def lock_path():
+    """Resolve a private, non-world-writable lockfile path for singleton guard enforcement.
+
+    Prefers ``$XDG_RUNTIME_DIR/ethan_thermal_guard.lock`` when a per-user runtime
+    directory exists, otherwise falls back to ``REPO / "data" / "thermal_guard.lock"``.
+
+    Args:
+        None.
+
+    Returns:
+        Path: Filesystem path for the thermal guard advisory lockfile.
+    """
+    # Prefer the user-private XDG runtime directory when available; otherwise use repo data/.
+    xdg_runtime = os.environ.get("XDG_RUNTIME_DIR")
+    if xdg_runtime:
+        runtime_dir = Path(xdg_runtime)
+        if runtime_dir.is_dir():
+            return runtime_dir / "ethan_thermal_guard.lock"
+    lock_file = REPO / "data" / "thermal_guard.lock"
+    lock_file.parent.mkdir(parents=True, exist_ok=True)
+    return lock_file
+
+
 def run():
     """Run the single-instance thermal and RAM supervision loop until ``llama-server`` exits.
 
@@ -144,11 +167,13 @@ def run():
     """
     import fcntl
 
-    # Enforce singleton execution via an advisory file lock in /tmp.
-    lock = open("/tmp/ethan_thermal_guard.lock", "w", encoding="utf-8")
+    # Enforce singleton execution via a private advisory flock opened with O_NOFOLLOW and 0600 mode.
+    fd = os.open(lock_path(), os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW, 0o600)
+    lock = os.fdopen(fd, "r+", encoding="utf-8")
     try:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
     except OSError:
+        lock.close()
         return  # another guard already running
 
     paused = False

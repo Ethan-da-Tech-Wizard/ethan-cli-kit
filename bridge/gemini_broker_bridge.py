@@ -28,9 +28,12 @@ Then point Gemini CLI to the local bridge:
     gemini -p "Hello from local model"
 """
 import argparse
+import hmac
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
+import os
 from pathlib import Path
+import secrets
 import sys
 import threading
 import time
@@ -87,6 +90,8 @@ class TokenBucketLimiter:
 # Shared rate limiter and payload cap to guard local RAM against runaway client loops.
 GLOBAL_RATE_LIMITER = TokenBucketLimiter(capacity=60.0, refill_rate=1.0)
 MAX_REQUEST_BODY_SIZE = 15 * 1024 * 1024  # 15 MiB maximum payload protection against memory-exhaustion DoS
+# Per-process secret guarding /admin/switch_upstream against browser CSRF and unauthorized local callers.
+DEFAULT_ADMIN_TOKEN = os.environ.get("ETHAN_BRIDGE_ADMIN_TOKEN") or secrets.token_urlsafe(24)
 
 # Optional personality registry extension; bridge operates standalone when absent.
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -551,6 +556,7 @@ class GeminiBridgeHandler(BaseHTTPRequestHandler):
     backend_port = 18190
     backend_url = f"http://127.0.0.1:{backend_port}/v1/chat/completions"
     _upstream_lock = threading.Lock()
+    admin_token = DEFAULT_ADMIN_TOKEN
     api_key = "local-key"
     timeout = 300
     prune_preamble = False
@@ -744,8 +750,28 @@ class GeminiBridgeHandler(BaseHTTPRequestHandler):
             })
             return
 
-        # DoS Defense 2: Reject oversized bodies to prevent unbounded memory allocation.
-        content_length = int(self.headers.get("Content-Length", 0))
+        # DoS Defense 2: Validate Content-Length and reject negative, malformed, or oversized bodies.
+        raw_content_length = self.headers.get("Content-Length", "0")
+        try:
+            content_length = int(raw_content_length)
+        except (ValueError, TypeError):
+            self.send_json(400, {
+                "error": {
+                    "code": 400,
+                    "message": "Bad Request: Content-Length header must be a non-negative integer",
+                    "status": "INVALID_ARGUMENT",
+                }
+            })
+            return
+        if content_length < 0:
+            self.send_json(400, {
+                "error": {
+                    "code": 400,
+                    "message": "Bad Request: Content-Length header must be non-negative",
+                    "status": "INVALID_ARGUMENT",
+                }
+            })
+            return
         if content_length > MAX_REQUEST_BODY_SIZE:
             self.send_json(413, {
                 "error": {
@@ -761,6 +787,18 @@ class GeminiBridgeHandler(BaseHTTPRequestHandler):
 
         # Admin endpoint for live-switching the upstream loopback port without restarting the bridge.
         if parsed.path in ("/admin/switch_upstream", "/admin/switch_upstream/"):
+            # Require a matching per-process secret header to block browser CSRF and local port hijacking.
+            provided_token = self.headers.get("X-Bridge-Admin-Token", "")
+            expected_token = self.admin_token or ""
+            if not expected_token or not hmac.compare_digest(provided_token, expected_token):
+                self.send_json(403, {
+                    "error": {
+                        "code": 403,
+                        "message": "Forbidden: missing or invalid X-Bridge-Admin-Token header",
+                        "status": "PERMISSION_DENIED",
+                    }
+                })
+                return
             query_params = urllib.parse.parse_qs(parsed.query)
             target_port = None
             # Prefer query string ?port=<n> when provided for quick curl administration.

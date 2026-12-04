@@ -22,7 +22,7 @@ command -v "$LLAMA" >/dev/null || { echo "llama-server not found (set LLAMA_SERV
 command -v gemini >/dev/null || { echo "gemini CLI not found (npm i -g @google/gemini-cli)"; exit 1; }
 
 # Loopback TCP probe used to detect whether a local service is already listening on a given port.
-up() { python3 -c "import socket,sys; s=socket.socket(); s.settimeout(.5); sys.exit(s.connect_ex(('127.0.0.1',$1)))"; }
+up() { python3 -c 'import socket,sys; s=socket.socket(); s.settimeout(.5); sys.exit(s.connect_ex(("127.0.0.1", int(sys.argv[1]))))' "$1"; }
 
 # Store runtime logs and thermal telemetry locally inside the kit workspace.
 mkdir -p "$KIT/data"

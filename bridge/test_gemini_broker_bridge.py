@@ -559,6 +559,87 @@ class TestBridgeOverHttp(unittest.TestCase):
         self.post("/v1beta/models/x:generateContent", body)
         self.assertEqual(FakeBackend.seen[-1]["chat_template_kwargs"], {"enable_thinking": False})
 
+    def test_negative_and_malformed_content_length_return_400(self):
+        """Verify negative and non-integer Content-Length headers are rejected with HTTP 400.
+
+        Args:
+            None.
+
+        Returns:
+            None.
+        """
+        import socket as _socket
+
+        # Exercise both a negative length and a non-numeric header directly over TCP.
+        for bad_length in (b"-5", b"not-a-number"):
+            with _socket.create_connection(("127.0.0.1", self.bridge.server_port), timeout=5) as sock:
+                raw_request = (
+                    b"POST /v1beta/models/x:generateContent HTTP/1.1\r\n"
+                    b"Host: 127.0.0.1\r\n"
+                    b"Content-Length: " + bad_length + b"\r\n"
+                    b"Connection: close\r\n\r\n"
+                )
+                sock.sendall(raw_request)
+                response = sock.recv(4096).decode("utf-8", errors="replace")
+            self.assertTrue(response.startswith("HTTP/1.0 400") or response.startswith("HTTP/1.1 400"))
+
+    def test_admin_switch_upstream_requires_valid_token(self):
+        """Verify POST /admin/switch_upstream returns HTTP 403 when X-Bridge-Admin-Token is missing or invalid.
+
+        Args:
+            None.
+
+        Returns:
+            None.
+        """
+        original_port = self.bridge.RequestHandlerClass.get_backend_port()
+        url = f"http://127.0.0.1:{self.bridge.server_port}/admin/switch_upstream?port=19999"
+
+        # Request with no admin token header must be rejected with 403 Forbidden.
+        req_missing = urllib.request.Request(url, data=b"{}", method="POST")
+        with self.assertRaises(urllib.error.HTTPError) as ctx_missing:
+            urllib.request.urlopen(req_missing, timeout=5)
+        self.assertEqual(ctx_missing.exception.code, 403)
+
+        # Request with an incorrect admin token header must also be rejected with 403 Forbidden.
+        req_wrong = urllib.request.Request(
+            url,
+            data=b"{}",
+            headers={"X-Bridge-Admin-Token": "wrong-token"},
+            method="POST",
+        )
+        with self.assertRaises(urllib.error.HTTPError) as ctx_wrong:
+            urllib.request.urlopen(req_wrong, timeout=5)
+        self.assertEqual(ctx_wrong.exception.code, 403)
+
+        # Upstream port must remain unchanged after rejected admin attempts.
+        self.assertEqual(self.bridge.RequestHandlerClass.get_backend_port(), original_port)
+
+    def test_admin_switch_upstream_succeeds_with_valid_token(self):
+        """Verify POST /admin/switch_upstream returns HTTP 200 and updates the port with a valid admin token.
+
+        Args:
+            None.
+
+        Returns:
+            None.
+        """
+        valid_token = self.bridge.RequestHandlerClass.admin_token
+        url = f"http://127.0.0.1:{self.bridge.server_port}/admin/switch_upstream?port=19999"
+        req = urllib.request.Request(
+            url,
+            data=b"{}",
+            headers={"X-Bridge-Admin-Token": valid_token},
+            method="POST",
+        )
+        with urllib.request.urlopen(req, timeout=5) as resp:
+            self.assertEqual(resp.status, 200)
+            payload = json.loads(resp.read().decode("utf-8"))
+        self.assertEqual(payload["status"], "ok")
+        self.assertEqual(payload["current_port"], 19999)
+        self.assertEqual(payload["backend_url"], "http://127.0.0.1:19999/v1/chat/completions")
+        self.assertEqual(self.bridge.RequestHandlerClass.get_backend_port(), 19999)
+
 
 if __name__ == "__main__":
     unittest.main()
