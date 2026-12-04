@@ -1,25 +1,63 @@
 # Ethan CLI Kit
 
-A small, local-first kit that puts a local model behind Google's open-source Gemini CLI, with a thermal guard so it
-runs on modest hardware without cooking it. Fork it, swap the model and tools, and make your own CLI.
+[![License: Apache-2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
+[![Python 3.10+](https://img.shields.io/badge/Python-3.10%2B-3776AB.svg)](https://www.python.org/)
+[![Zero External Dependencies](https://img.shields.io/badge/Dependencies-Zero_(stdlib_only)-2ea44f.svg)](#architecture)
+[![Offline-First](https://img.shields.io/badge/Network-Offline--First_(127.0.0.1)-orange.svg)](SECURITY.md)
+
+A small, local-first kit that puts a local GGUF model behind Google's open-source Gemini CLI, paired with a thermal/RAM guard so it runs on modest hardware without overheating or crashing the machine. Fork it, swap the model and tools, and make your own CLI.
+
+## 30-Second Quick Start
+
+**Prerequisites:** [Gemini CLI](https://github.com/google-gemini/gemini-cli) (`npm i -g @google/gemini-cli`), `llama.cpp`'s `llama-server`, Python 3.10+, and a local `.gguf` model file.
+
+```bash
+# 1. Clone the repository
+git clone https://github.com/ethan-cli-kit/ethan-cli-kit.git
+cd ethan-cli-kit
+
+# 2. Launch llama-server + local bridge + thermal guard + Gemini CLI
+KIT_MODEL=/path/to/your-model.gguf ./bin/ethan-kit
+
+# 3. Verify the bridge unit & loopback integration test suite (no model required)
+python3 -B -m unittest discover -s bridge -v
+```
+
+**Owner kill switch:** Create an empty file named `STOP` in the repository root (`touch STOP`) and `bin/ethan-kit` will immediately refuse to start any background process.
+
+## Architecture
+
+Everything binds strictly to `127.0.0.1` with zero third-party Python packages and telemetry disabled (`GEMINI_TELEMETRY_ENABLED=false`).
+
+```mermaid
+flowchart LR
+    U["User Terminal"] --> K["bin/ethan-kit<br/>(Launcher + STOP Kill Switch)"]
+    K -->|starts & points CLI to :18195| G["Gemini CLI<br/>(GOOGLE_GEMINI_BASE_URL)"]
+    G -->|Gemini v1beta REST / SSE| B["bridge/gemini_broker_bridge.py<br/>(127.0.0.1:18195)<br/>Protocol Translation + Tool Repair"]
+    B -->|OpenAI /v1/chat/completions| L["llama-server (--jinja)<br/>(127.0.0.1:18190)<br/>Local GGUF Model"]
+    K -->|starts --ensure| T["tools/thermal_guard.py<br/>(GPU/CPU/RAM Supervisor)"]
+    T -->|SIGSTOP / SIGCONT| L
+    T -->|JSONL audit log| D["data/thermal_guard.jsonl"]
+```
+
+### Components
+
+- [`bin/ethan-kit`](bin/ethan-kit) — Bootstraps `llama-server` (`:18190`), `gemini_broker_bridge.py` (`:18195`), and `thermal_guard.py`, enforces the `STOP` kill switch, disables telemetry, and `exec`s `gemini`.
+- [`bridge/gemini_broker_bridge.py`](bridge/gemini_broker_bridge.py) — Translates Gemini `generateContent`, `streamGenerateContent`, and `countTokens` requests to OpenAI `/v1/chat/completions`, including tool-call reassembly, text-call rescue, unambiguous argument repair, and loopback rate limiting.
+- [`bridge/test_gemini_broker_bridge.py`](bridge/test_gemini_broker_bridge.py) — 19 stdlib-only unit and loopback HTTP integration tests covering translation, SSE streaming, disconnects, error passthrough, and token counting.
+- [`tools/thermal_guard.py`](tools/thermal_guard.py) — Supervises `llama-server` and pauses (`SIGSTOP`) / resumes (`SIGCONT`) generation when GPU/CPU thermals or available RAM cross safety thresholds (respecting a 96°C GPU operational ceiling, pausing only at `>= 97°C`).
+
+## Scope & Limitations
+
+- **Hardware sizing:** Pick a GGUF model that fits your machine — an 8 GB+ GPU can run a ~20B mixture-of-experts model, while a CPU-only laptop should use a 1B–4B model (or pass `--mac-cpu` to the bridge to prune preambles and tools).
+- **Tool-calling reliability:** Reliable multi-step tool calling depends heavily on the underlying model's size and `--jinja` chat template quality. Small models (1B–4B) often struggle with complex tool schemas despite the bridge's text-call rescue and argument-name repair.
+- **Linux thermal supervision:** `tools/thermal_guard.py` relies on Linux `/proc/meminfo`, `pgrep`, `ss`, `nvidia-smi` (NVIDIA GPUs), and `lm-sensors` (`sensors`). Missing sensor tools degrade gracefully to `0` rather than crashing, so non-Linux or sensorless hosts still run without thermal pausing.
+- **Single-user loopback design:** This kit intentionally binds only to `127.0.0.1` and uses a static local placeholder API key. It is not designed for multi-tenant or public-network exposure.
 
 ## Values
-Everything is connected and worth caring for: people, plants and animals, rocks, oil and plastic, the periodic table
-and what is smaller, hardware and AI, the Earth, the universe, and the dimensions and patterns beneath them. Aim for
-less unnecessary suffering. Build things that are safe, honest, useful and kind, and do no harm.
 
-## What is here
-- `bridge/` translates Gemini CLI's API to a local OpenAI-style model server, with tool-call repair.
-- `tools/thermal_guard.py` freezes the model when the machine runs hot or low on RAM and resumes it when cool.
-- `bin/ethan-kit` starts the model server, bridge and guard, then Gemini CLI. Put a file named `STOP` in the kit
-  folder and it refuses to start; that is the owner's kill switch.
+Everything is connected and worth caring for: people, plants and animals, rocks, oil and plastic, the periodic table and what is smaller, hardware and AI, the Earth, the universe, and the dimensions and patterns beneath them. Aim for less unnecessary suffering. Build things that are safe, honest, useful and kind, and do no harm.
 
-## Run it
-Needs Gemini CLI (`npm i -g @google/gemini-cli`), llama.cpp's `llama-server`, and a GGUF model you downloaded yourself
-(respect its licence). `KIT_MODEL=/path/model.gguf bin/ethan-kit`.
-Pick the model to fit your hardware: 8 GB+ GPU can try a ~20B mixture-of-experts model; a plain laptop should use a
-1-4B model on CPU. Tool calling is only reliable on larger models, so expect less from small ones.
+## Contributing & Security
 
-## Contributing
-Forks are welcome and encouraged. Pull requests are reviewed by the maintainer and merged only if tests pass.
-Report security problems privately (see SECURITY.md). Nothing here collects data; keep it that way.
+Forks are welcome and encouraged. Pull requests are reviewed by the maintainer and merged only if all tests pass (`python3 -B -m unittest discover -s bridge -v`). Report security problems privately (see [SECURITY.md](SECURITY.md)). Nothing here collects data; keep it that way.
