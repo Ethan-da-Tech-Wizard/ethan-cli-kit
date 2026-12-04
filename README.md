@@ -3,8 +3,8 @@
 [![CI](https://github.com/Ethan-da-Tech-Wizard/ethan-cli-kit/actions/workflows/ci.yml/badge.svg)](https://github.com/Ethan-da-Tech-Wizard/ethan-cli-kit/actions/workflows/ci.yml)
 [![License: Apache-2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
 [![Python 3.10+](https://img.shields.io/badge/Python-3.10%2B-3776AB.svg)](https://www.python.org/)
-[![Zero External Dependencies](https://img.shields.io/badge/Dependencies-Zero_(stdlib_only)-2ea44f.svg)](#architecture)
-[![Offline-First](https://img.shields.io/badge/Network-Offline--First_(127.0.0.1)-orange.svg)](SECURITY.md)
+[![Zero Dependencies](https://img.shields.io/badge/Deps-Zero_Stdlib-2ea44f.svg)](#architecture)
+[![Offline-First](https://img.shields.io/badge/Mode-Offline--First-orange.svg)](SECURITY.md)
 
 A small, local-first kit that puts a local GGUF model behind Google's open-source Gemini CLI, paired with a thermal/RAM guard so it runs on modest hardware without overheating or crashing the machine. Fork it, swap the model and tools, and make your own CLI.
 
