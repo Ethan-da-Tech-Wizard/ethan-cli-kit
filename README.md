@@ -23,10 +23,10 @@ A small, local-first kit that puts a local GGUF model behind Google's open-sourc
 git clone https://github.com/Ethan-da-Tech-Wizard/ethan-cli-kit.git
 cd ethan-cli-kit
 
-# 2. Launch llama-server + local bridge + thermal guard + Gemini CLI
+# 2. Launch local model + bridge + thermal guard + Gemini CLI
 KIT_MODEL=/path/to/your-model.gguf ./bin/ethan-kit
 
-# 3. Verify the bridge unit & loopback integration test suite (no model required)
+# 3. Run the offline test suite (no model required)
 python3 -B -m unittest discover -s bridge -v
 ```
 
@@ -37,7 +37,7 @@ python3 -B -m unittest discover -s bridge -v
 Everything binds strictly to `127.0.0.1` with zero third-party Python packages and telemetry disabled (`GEMINI_TELEMETRY_ENABLED=false`).
 
 ```mermaid
-flowchart LR
+flowchart TD
     U["User Terminal"] --> K["bin/ethan-kit<br/>(Launcher + STOP Kill Switch)"]
     K -->|starts & points CLI to :18195| G["Gemini CLI<br/>(GOOGLE_GEMINI_BASE_URL)"]
     G -->|Gemini v1beta REST / SSE| B["bridge/gemini_broker_bridge.py<br/>(127.0.0.1:18195)<br/>Protocol Translation + Tool Repair"]
