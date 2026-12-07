@@ -30,7 +30,10 @@ jobs:
         run: bash -n bin/ethan-kit
 
       - name: Python bytecode compile check
-        run: python3 -B -m py_compile tools/thermal_guard.py bridge/gemini_broker_bridge.py bridge/test_gemini_broker_bridge.py
+        run: python3 -B -m py_compile tools/thermal_guard.py tools/test_thermal_guard.py bridge/gemini_broker_bridge.py bridge/test_gemini_broker_bridge.py
+
+      - name: Run thermal guard unit tests
+        run: python3 -B -m unittest discover -s tools -v
 
       - name: Run bridge unit & loopback integration tests
         run: python3 -B -m unittest discover -s bridge -v
